@@ -3,8 +3,9 @@
 **BYTE CITY AI Hackathon -- Mission 01 \| RUET CSE Fest 2K27**
 
 Night Watch is a Flask API that processes simulated banking events and
-applies the fraud rules supplied by the event. It keeps track of each
-session, transaction decisions and account balances.
+applies the fraud rules provided by the competition. It keeps each
+banking session separate and tracks transaction decisions and account
+balances.
 
 ## Live API
 
@@ -12,7 +13,7 @@ session, transaction decisions and account balances.
 -   **Health check:** https://night-watch-api-ufe1.onrender.com/health
 -   **Decision endpoint:** `POST /decide`
 
-The health endpoint currently returns:
+Expected health-check response:
 
 ``` json
 {
@@ -33,7 +34,7 @@ The health endpoint currently returns:
                                                   decision.
   -----------------------------------------------------------------------
 
-The `/decide` endpoint handles all event types:
+The `/decide` endpoint handles all 15 event types:
 
 -   **Session and rules:** `SESSION_START`, `SESSION_END`,
     `RULES_UPDATE`
@@ -44,8 +45,8 @@ The `/decide` endpoint handles all event types:
 -   **Analyst review:** `ANALYST_VERDICT`
 
 Requests and responses follow the field names, status codes and JSON
-formats in the official problem statement. Errors use a JSON response in
-the form:
+formats in the official problem statement. Error responses use this
+format:
 
 ``` json
 {
@@ -53,22 +54,20 @@ the form:
 }
 ```
 
-The API supports the error codes defined in the problem statement,
-including `MALFORMED_JSON`, `MISSING_FIELD`, `INVALID_FIELD`,
-`UNKNOWN_TYPE`, `UNKNOWN_SESSION`, `UNKNOWN_ACCOUNT`,
+The specified error codes include `MALFORMED_JSON`, `MISSING_FIELD`,
+`INVALID_FIELD`, `UNKNOWN_TYPE`, `UNKNOWN_SESSION`, `UNKNOWN_ACCOUNT`,
 `PAYLOAD_MISMATCH`, `STALE_SEQ` and `COMPILATION_FAILED`.
 
 ## Main Features
 
--   Processes each banking night separately using its `session_id`.
--   Compiles the fraud rules written in English and applies them to
-    incoming events.
+-   Keeps the data for each `session_id` separate.
+-   Compiles fraud rules written in English and applies them to events.
 -   Uses the facts and historical features defined in the official Rule
     Language document.
 -   Handles events that arrive out of order and repeated requests.
 -   Tracks account balances, transaction holds, freezes and analyst
     verdicts.
--   Returns a JSON response directly from the API.
+-   Returns decisions directly through the API.
 
 ## Technology
 
@@ -78,6 +77,61 @@ including `MALFORMED_JSON`, `MISSING_FIELD`, `INVALID_FIELD`,
 -   **Production server:** Gunicorn
 -   **Configuration:** python-dotenv
 -   **Testing:** pytest and requests
+
+## Project Structure
+
+``` text
+Preli_Test_Project/
+├── .env.example
+├── .gitignore
+├── app.py
+├── Dockerfile
+├── Procfile
+├── README.md
+├── Night_Watch_Postman_compact.json  # Postman collection for API testing
+├── render.yaml
+├── requirements.txt
+├── runtime.txt
+├── wsgi.py
+├── instance/                         # Local SQLite runtime files (gitignored)
+│   ├── nightwatch.db
+│   ├── nightwatch.db-shm
+│   └── nightwatch.db-wal
+├── nightwatch/
+│   ├── __init__.py
+│   ├── api.py                        # Flask endpoints and error handlers
+│   ├── bank_engine.py                # Banking decision pipeline
+│   ├── errors.py                     # API error classes
+│   ├── ledger.py                     # Balances, holds, freezes and fraud payees
+│   ├── session_manager.py            # Session handling, event order and duplicates
+│   ├── session_store.py              # SQLite storage and recovery
+│   ├── validation.py                 # Request and field validation
+│   ├── features/
+│   │   ├── __init__.py
+│   │   ├── builtins.py               # Built-in facts
+│   │   ├── fact_resolver.py           # Event facts and response facts
+│   │   └── historical_features.py    # Historical features
+│   └── rule_engine/
+│       ├── __init__.py
+│       ├── compiler.py               # English rule compiler
+│       ├── evaluator.py              # Rule evaluation
+│       ├── keyword_registry.py       # Rule Language keywords
+│       ├── operators.py              # Rule operators
+│       ├── parser.py                 # Rule text parser
+│       └── tokenizer.py              # Rule text tokenizer
+└── tests/
+    ├── test_api_validation.py
+    ├── test_banking.py
+    ├── test_features.py
+    ├── test_live_http.py
+    ├── test_night_0.py
+    ├── test_persistence_and_all_keywords.py
+    ├── test_rule_engine.py
+    └── test_sequencer_concurrency.py
+```
+
+The SQLite files inside `instance/` are created at runtime and should
+remain excluded from Git.
 
 ## Run Locally
 
@@ -104,7 +158,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install the dependencies
+### 3. Install dependencies
 
 ``` bash
 pip install -r requirements.txt
@@ -116,8 +170,8 @@ pip install -r requirements.txt
 python app.py
 ```
 
-The local API will be available at `http://127.0.0.1:8000` if the
-application is configured to use port `8000`.
+If the application is configured to use port `8000`, the local API will
+be available at `http://127.0.0.1:8000`.
 
 Check the health endpoint:
 
@@ -125,46 +179,40 @@ Check the health endpoint:
 curl http://127.0.0.1:8000/health
 ```
 
-## Run Tests
+## Run Automated Tests
 
-Run the available automated tests with:
+Run the project's automated tests with:
 
 ``` bash
 pytest -v
 ```
 
-The project includes tests for API behavior and the supplied Night 0
-practice data. The practice data is for testing; it is not the hidden
-competition test set.
+The tests cover API validation, banking decisions, rule evaluation,
+historical features, event sequencing, concurrency and the supplied
+Night 0 practice data.
 
 ## Deployment
 
 The API is hosted at:
 
-`https://night-watch-api-ufe1.onrender.com`
+**https://night-watch-api-ufe1.onrender.com**
 
-For a production deployment using Gunicorn, the start command is:
+The production start command is:
 
 ``` bash
 gunicorn --workers 1 --threads 32 --timeout 30 --bind 0.0.0.0:$PORT wsgi:app
 ```
 
-If SQLite is used to store session data, the deployment must provide
-persistent storage for the database file so that data is not lost when
-the service restarts.
+The service must use persistent storage for the SQLite database so
+session data is not lost when the application restarts.
 
-Before submitting, check that `GET /health` returns HTTP 200 and that
-`POST /decide` accepts JSON requests.
+Before submission, check that:
 
-## AI Tools
+-   `GET /health` returns HTTP 200.
+-   `POST /decide` accepts JSON requests.
+-   The public HTTPS service stays available during the evaluation
+    period.
 
--   **ChatGPT:** Used for reviewing the requirements, preparing
-    development instructions and improving documentation.
--   **Antigravity:** Used as an AI coding assistant during project
-    development.
-
-The running API does not call an external AI model or AI API. Rule
-processing and decisions are handled by the application's Python code.
 
 ## Credits
 
@@ -193,30 +241,180 @@ data provided by the Department of CSE, RUET:
 -   **Health check:** https://night-watch-api-ufe1.onrender.com/health
 -   **GitHub repository:**
     https://github.com/indrajith76/Preli_Test_Project
--   **Commit hash of deployed version:** Add the exact commit hash used
-    for the submitted deployment.
--   **Explanation video:** Add the video link before submission.
+-   **Deployed commit hash:** Add the exact commit hash used for the
+    submitted deployment.
+-   **Explanation video:** Add the video link.
 
-## Important Competition Rules
+## API Testing with Postman
 
--   The project repository must be created after the problem is
-    released, and commits should be made during the competition.
--   Keep the repository private until the submission deadline. The
-    organiser's announcement says to make it public by **10:05 PM
-    Bangladesh Standard Time (UTC+06:00)**.
--   Submit the public HTTPS API URL, GitHub repository and deployed
-    commit hash before the deadline. Include the explanation video as
-    requested in the announcement.
--   After submissions close, do not change the code, make new commits or
-    redeploy the service.
--   Keep the API online and unchanged until the finalists are announced.
-    The problem statement specifies a 48-hour evaluation period; follow
-    any later official announcement if the organisers update the
-    schedule.
--   Every team member should understand and be able to explain the
-    submitted code.
+The project includes a Postman collection named
+[`Night_Watch_Postman_compact.json`](./Night_Watch_Postman_compact.json).
+It contains **49 requests** with request bodies and response checks.
 
-**Competition:** BYTE CITY AI Hackathon -- Mission 01\
-**Organiser:** Department of CSE, Rajshahi University of Engineering &
-Technology (RUET)\
-**Presented by:** Pubali Bank PLC
+### 1. Import the collection
+
+1.  Open Postman.
+
+2.  Select **Import**.
+
+3.  Choose `Night_Watch_Postman_compact.json`.
+
+4.  Open the collection's **Variables** tab.
+
+5.  Set `baseUrl` to:
+
+    `https://night-watch-api-ufe1.onrender.com`
+
+6.  Save the collection.
+
+7.  Run the full collection in order using the Collection Runner.
+
+The collection uses a `run` variable to create fresh session IDs.
+Running the collection from the beginning helps avoid reusing session
+IDs from an earlier run.
+
+### 2. Tests included
+
+  --------------------------------------------------------------------------------------------
+  Collection folder                                        Requests What it checks
+  ------------------------------------ ---------------------------- --------------------------
+  `0. Health`                                                     1 Checks `GET /health`.
+
+  `1. Night 0 (official sample)`                                  7 Tests the supplied Night 0
+                                                                    sample events and the
+                                                                    expected HOLD decision.
+
+  `2. Banking pipeline`                                          12 Tests approvals, holds,
+                                                                    hold capacity, internal
+                                                                    transfers, insufficient
+                                                                    funds, freezes and
+                                                                    incoming money.
+
+  `3. Rules, features, RULES_UPDATE`                             11 Tests failed-login
+                                                                    history, rule updates,
+                                                                    card testing, SIM swaps
+                                                                    and new or known payees.
+
+  `4. Analyst verdict`                                            4 Tests a FRAUD verdict,
+                                                                    release of a held amount
+                                                                    and confirmed-fraud
+                                                                    tracking.
+
+  `5. Errors & sequencing`                                       14 Tests malformed JSON,
+                                                                    missing and invalid
+                                                                    fields, unknown
+                                                                    types/sessions/accounts,
+                                                                    duplicates, payload
+                                                                    mismatch, gap timeout and
+                                                                    stale sequence numbers.
+
+  **Total**                                                  **49** 
+  --------------------------------------------------------------------------------------------
+
+### 3. Manual API checks
+
+**Health check**
+
+``` bash
+curl -i https://night-watch-api-ufe1.onrender.com/health
+```
+
+Expected status: `200 OK`
+
+Expected JSON:
+
+``` json
+{
+  "status": "ok"
+}
+```
+
+**Start a test session**
+
+Send this request to
+`POST https://night-watch-api-ufe1.onrender.com/decide` with
+`Content-Type: application/json`:
+
+``` json
+{
+  "session_id": "POSTMAN-MANUAL-01",
+  "seq": 1,
+  "type": "SESSION_START",
+  "ts": "2026-12-10T22:30:00+06:00",
+  "received_at": "2026-12-10T22:30:00+06:00",
+  "config": {
+    "night_start": "2026-12-10T22:30:00+06:00",
+    "night_end": "2026-12-11T04:00:00+06:00",
+    "hold_capacity_per_hour": 5,
+    "gap_timeout_ms": 1500,
+    "accounts": [
+      {
+        "account_id": "A-113",
+        "customer_id": "C-113",
+        "balance": 80000
+      }
+    ],
+    "rules": {
+      "version": "R-1",
+      "default": {
+        "decision": "APPROVE",
+        "reason": "NONE"
+      },
+      "rules": []
+    }
+  }
+}
+```
+
+Expected response: HTTP `200` with an `ACK` decision.
+
+**Example money-out request**
+
+After starting the session above, send a valid `TRANSFER` event to the
+same `/decide` endpoint. Use the same `session_id` and the next sequence
+number:
+
+``` json
+{
+  "session_id": "POSTMAN-MANUAL-01",
+  "seq": 2,
+  "type": "TRANSFER",
+  "ts": "2026-12-10T22:31:00+06:00",
+  "received_at": "2026-12-10T22:31:02+06:00",
+  "customer": {
+    "id": "C-113",
+    "segment": "SALARIED",
+    "age_band": "26-35",
+    "account_age_days": 1460,
+    "last_active_days": 1,
+    "avg_monthly_out": 30000,
+    "home_geo": "Rajshahi"
+  },
+  "account_id": "A-113",
+  "amount": 1000,
+  "rail": "NPSB",
+  "device_id": "D-1",
+  "geo": "Dhaka",
+  "counterparty": {
+    "account_id": "X-100",
+    "bank": "Eastern Bank",
+    "name": "Example Payee",
+    "first_seen": null
+  }
+}
+```
+
+With the empty ruleset and sufficient balance above, the expected
+decision is `APPROVE`, and `balance_after` should be `79000`.
+
+### 4. Important testing notes
+
+-   Use the same `session_id` for events belonging to one test night.
+-   Use a new session ID when starting a separate test run.
+-   Send dependent events in the order shown in the collection.
+-   The collection contains the full JSON request bodies and Postman
+    response checks for all 49 requests.
+-   The Night 0 data is practice material, not the hidden competition
+    test set.
+-   A successful Postman run is a useful check, but it does not
+    guarantee that every hidden test will pass.
